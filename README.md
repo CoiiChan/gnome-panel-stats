@@ -67,6 +67,8 @@ cd gnome-panel-stats
 
 ---
 
+- **低开销**：CPU/内存/网络读 `/proc`、磁盘 `statvfs` 均为微秒级；GPU/显存 `nvidia-smi` 约每 4 秒、磁盘约每 5 秒采样一次，其余跟随刷新间隔（默认 2 秒）。
+
 ## 卸载
 
 ```bash

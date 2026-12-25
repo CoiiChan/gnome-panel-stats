@@ -185,7 +185,7 @@ export default class PanelStatsPreferences {
         compPage.add(styleGroup);
         const styles = ['inline', 'vertical', 'stacked'];
         const styleLabels = [t.styleInline, t.styleVertical, t.styleStacked];
-        for (const [id, label] of [['cpu', 'CPU'], ['gpu', 'GPU'], ['vram', 'VRAM'], ['ram', 'RAM'], ['disk', t.diskShort]]) {
+        for (const [id, label] of [['cpu', 'CPU'], ['ram', 'RAM'], ['gpu', 'GPU'], ['vram', 'VRAM'], ['disk', t.diskShort]]) {
             const row = new Adw.ComboRow({title: label});
             row.model = Gtk.StringList.new(styleLabels);
             const cur = settings.get_string(`label-style-${id}`);
@@ -200,9 +200,9 @@ export default class PanelStatsPreferences {
         const colorGroup = new Adw.PreferencesGroup({title: t.graphColors});
         compPage.add(colorGroup);
         colorGroup.add(this._colorRow(settings, 'cpu-color', t.cpuColor));
+        colorGroup.add(this._colorRow(settings, 'ram-color', t.ramColor));
         colorGroup.add(this._colorRow(settings, 'gpu-color', t.gpuColor));
         colorGroup.add(this._colorRow(settings, 'vram-color', t.vramColor));
-        colorGroup.add(this._colorRow(settings, 'ram-color', t.ramColor));
         colorGroup.add(this._colorRow(settings, 'disk-color', t.diskColor));
 
         // Disks (add/remove free-space monitors for paths)

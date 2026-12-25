@@ -137,7 +137,7 @@
     </key>
 
     <key name="label-style-disk" type="s">
-      <default>'inline'</default>
+      <default>'stacked'</default>
       <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
       <summary>Disk label style</summary>
       <description>See label-style-cpu.</description>

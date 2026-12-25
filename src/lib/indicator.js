@@ -340,11 +340,13 @@ class PanelStats extends PanelMenu.Button {
 
         // Menu entry: "alias: used/total" (capacity, not percentage).
         const pos = this._metricMenuCount + this._disks.length;
-        const menuItem = new PopupMenu.PopupMenuItem(`${name}: --`, {reactive: false});
+        const menuItem = new PopupMenu.PopupMenuItem(`${name}: --`);
+        // Clicking a disk opens its folder in the file manager.
+        menuItem.connect('activate', () => this._openDiskPath(path));
         this.menu.addMenuItem(menuItem, pos);
 
         const d = {path, name, group, label, area, hist: [], pending: false,
-            menuItem, lastUsed: null, lastTotal: null};
+            menuItem, lastUsed: null, lastTotal: null, lastQuery: 0};
         this._disks.push(d);
         this._setDiskLabel(d, '--');
     }
@@ -356,6 +358,30 @@ class PanelStats extends PanelMenu.Button {
         if (bytes >= TB)
             return `${(bytes / TB).toFixed(1)}TB`;
         return `${Math.round(bytes / GB)}GB`;
+    }
+
+    _openDiskPath(path) {
+        try {
+            // Prefer spawning a known file manager with the path (reliable on
+            // systems where launch_default_for_uri opens Home instead).
+            const fms = ['nautilus', 'dolphin', 'nemo', 'thunar', 'caja', 'pcmanfm'];
+            let fm = null;
+            for (const c of fms) {
+                if (GLib.find_program_in_path(c)) {
+                    fm = c;
+                    break;
+                }
+            }
+            if (fm) {
+                const q = '"' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+                GLib.spawn_command_line_async(`${fm} ${q}`);
+                return;
+            }
+            Gio.AppInfo.launch_default_for_uri(
+                Gio.File.new_for_path(path).get_uri(), null);
+        } catch (e) {
+            logError(e, 'Panel Stats: failed to open disk path');
+        }
     }
 
     _setDiskMenu(d) {
@@ -384,9 +410,14 @@ class PanelStats extends PanelMenu.Button {
     }
 
     _updateDisks() {
+        const now = Date.now();
         for (const d of this._disks) {
             if (d.pending)
                 continue;
+            // Throttle disk statfs to ~5s (network/virtiofs friendly).
+            if (d.lastQuery && now - d.lastQuery < 5000)
+                continue;
+            d.lastQuery = now;
             d.pending = true;
             this._diskSampler.query(d.path, r => {
                 if (!d.alive && !this._disks.includes(d))

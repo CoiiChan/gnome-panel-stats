@@ -218,7 +218,7 @@ export class GpuSampler {
 
         if (this._nvidia) {
             const now = Date.now();
-            if (this._pending || now - this._lastPoll < 1200) {
+            if (this._pending || now - this._lastPoll < 4000) {
                 callback?.(this._util, this._memPct);
                 return;
             }

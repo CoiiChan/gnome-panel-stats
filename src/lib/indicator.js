@@ -158,6 +158,8 @@ class PanelStats extends PanelMenu.Button {
             this.menu.addMenuItem(item);
             this._menuItems[def.id] = item;
         }
+        // Disk menu entries are inserted right after the metric entries.
+        this._metricMenuCount = this.menu.numMenuItems;
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         const t = i18n.getStrings(i18n.resolveLang(this._settings.get_string('language')));
@@ -280,6 +282,7 @@ class PanelStats extends PanelMenu.Button {
                 d.area.setColor(diskColor);
             const custom = (names[d.path] || '').trim();
             d.name = custom || this._diskName(d.path);
+            this._setDiskMenu(d);
         }
     }
 
@@ -335,15 +338,43 @@ class PanelStats extends PanelMenu.Button {
         group.add_child(area);
         this._box.add_child(group);
 
-        const d = {path, name, group, label, area, hist: [], pending: false};
+        // Menu entry: "alias: used/total" (capacity, not percentage).
+        const pos = this._metricMenuCount + this._disks.length;
+        const menuItem = new PopupMenu.PopupMenuItem(`${name}: --`, {reactive: false});
+        this.menu.addMenuItem(menuItem, pos);
+
+        const d = {path, name, group, label, area, hist: [], pending: false,
+            menuItem, lastUsed: null, lastTotal: null};
         this._disks.push(d);
         this._setDiskLabel(d, '--');
+    }
+
+    // Format a byte count for the disk menu: GB, or TB when >= 1000 GB.
+    _fmtCap(bytes) {
+        const GB = 1e9;
+        const TB = 1e12;
+        if (bytes >= TB)
+            return `${(bytes / TB).toFixed(1)}TB`;
+        return `${Math.round(bytes / GB)}GB`;
+    }
+
+    _setDiskMenu(d) {
+        if (!d.menuItem)
+            return;
+        if (d.lastUsed == null || d.lastTotal == null) {
+            d.menuItem.label.text = `${d.name}: --`;
+            return;
+        }
+        d.menuItem.label.text =
+            `${d.name}: ${this._fmtCap(d.lastUsed)}/${this._fmtCap(d.lastTotal)}`;
     }
 
     _removeDisk(d) {
         d.alive = false;
         this._box.remove_child(d.group);
         d.group.destroy();
+        if (d.menuItem)
+            d.menuItem.destroy();
         this._disks = this._disks.filter(x => x !== d);
     }
 
@@ -371,6 +402,9 @@ class PanelStats extends PanelMenu.Button {
                     d.hist.shift();
                 d.area.setHistory(d.hist.slice());
                 this._setDiskLabel(d, `${r.pct.toFixed(0)}%`);
+                d.lastUsed = r.used != null ? r.used : (r.size - (r.free || 0));
+                d.lastTotal = r.size;
+                this._setDiskMenu(d);
             });
         }
     }

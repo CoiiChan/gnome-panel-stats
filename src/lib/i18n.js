@@ -64,7 +64,7 @@ const EN = {
     netUpColor: 'Network upload color',
 
     moveUp: 'Move up',
-    disks: 'Disk free space',
+    disks: 'Disk used space',
     diskShort: 'Disk',
     addDisk: 'Add disk path…',
     diskColor: 'Disk color',
@@ -123,7 +123,7 @@ const ZH = {
     netUpColor: '上传速率颜色',
 
     moveUp: '上移',
-    disks: '磁盘剩余空间监控',
+    disks: '磁盘已用空间监控',
     diskShort: '磁盘',
     addDisk: '添加磁盘路径…',
     diskColor: '磁盘颜色',

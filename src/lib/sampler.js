@@ -256,8 +256,9 @@ export class GpuSampler {
     }
 }
 
-// ---- Disk free space -----------------------------------------------------
-// DiskSampler queries filesystem::free / filesystem::size for a path.
+// ---- Disk used space -----------------------------------------------------
+// DiskSampler queries filesystem::free / filesystem::size for a path and
+// reports USED space percentage (0-100).
 // The query is ASYNCHRONOUS with a hard timeout (cancel), so a dead Samba mount
 // or a hot-plugged/missing path can never block the shell. On any error /
 // missing path the callback receives null (treated as "unavailable").
@@ -303,8 +304,10 @@ export class DiskSampler {
                         const info = src.query_filesystem_info_finish(res);
                         const free = info.get_attribute_uint64('filesystem::free');
                         const size = info.get_attribute_uint64('filesystem::size');
-                        if (size > 0)
-                            finish({pct: (free / size) * 100, free, size});
+                        if (size > 0) {
+                            const used = size > free ? size - free : 0;
+                            finish({pct: (used / size) * 100, used, free, size});
+                        }
                         else
                             finish(null);
                     } catch (e) {

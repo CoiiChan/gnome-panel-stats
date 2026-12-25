@@ -152,13 +152,13 @@
     <key name="disk-paths" type="as">
       <default>[]</default>
       <summary>Disk paths</summary>
-      <description>Directories to monitor free space for (e.g. /mnt/nvme). Empty by default.</description>
+      <description>Directories to monitor used space for (e.g. /mnt/nvme). Empty by default.</description>
     </key>
 
     <key name="disk-color" type="s">
       <default>'#ff9f0a'</default>
       <summary>Disk color</summary>
-      <description>Color of the disk free-space sparklines.</description>
+      <description>Color of the disk used-space sparklines.</description>
     </key>
 
   </schema>

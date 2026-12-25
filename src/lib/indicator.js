@@ -277,9 +277,13 @@ class PanelStats extends PanelMenu.Button {
         this._syncDisks();
         const diskColor = parseColor(s.get_string('disk-color'));
         const names = this._diskNames();
+        const [dgw, dgh] = this._graphSize();
+        const diskSizeStyle = `width:${dgw}px;height:${dgh}px;`;
         for (const d of this._disks) {
-            if (d.area)
+            if (d.area) {
                 d.area.setColor(diskColor);
+                d.area.set_style(diskSizeStyle);
+            }
             const custom = (names[d.path] || '').trim();
             d.name = custom || this._diskName(d.path);
             this._setDiskMenu(d);

@@ -23,7 +23,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 // reload on disable/enable without a full session restart.
 const _tok = globalThis.__PANELSTATS_TOKEN__ || String(Date.now());
 const _gtype = _tok.replace(/[^0-9A-Za-z]/g, '');
-const {CpuSampler, MemSampler, NetSampler, GpuSampler, bytesHuman} =
+const {CpuSampler, MemSampler, NetSampler, GpuSampler, DiskSampler, bytesHuman, bytesToHuman} =
     await import(`./sampler.js?t=${_tok}`);
 const {SparkArea, BarArea, parseColor} = await import(`./draw.js?t=${_tok}`);
 const i18n = await import(`./i18n.js?t=${_tok}`);
@@ -94,17 +94,13 @@ class PanelStats extends PanelMenu.Button {
 
     // Re-sequence the panel groups to match the configured order.
     _reorderGroups() {
+        // Metrics occupy the leading positions; disk groups stay after them.
         const order = this._orderedIds(Object.keys(this._groups));
-        for (const id of order) {
+        order.forEach((id, i) => {
             const g = this._groups[id];
             if (g)
-                this._box.remove_child(g.group);
-        }
-        for (const id of order) {
-            const g = this._groups[id];
-            if (g)
-                this._box.add_child(g.group);
-        }
+                this._box.insert_child_at_index(g.group, i);
+        });
     }
 
     _makeGraphArea(Ctor) {
@@ -122,6 +118,9 @@ class PanelStats extends PanelMenu.Button {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.add_child(this._box);
+
+        this._disks = [];
+        this._diskSampler = new DiskSampler();
 
         const defs = metricDefs(this._settings);
         const byId = Object.fromEntries(defs.map(d => [d.id, d]));
@@ -271,6 +270,109 @@ class PanelStats extends PanelMenu.Button {
             this._startTimer();
 
         this._applyMenuLanguage();
+
+        // Disk monitors: rebuild groups from the configured paths + refresh colors.
+        this._syncDisks();
+        const diskColor = parseColor(s.get_string('disk-color'));
+        const names = this._diskNames();
+        for (const d of this._disks) {
+            if (d.area)
+                d.area.setColor(diskColor);
+            const custom = (names[d.path] || '').trim();
+            d.name = custom || this._diskName(d.path);
+        }
+    }
+
+    // ---- Disk monitors ---------------------------------------------------
+    _syncDisks() {
+        let paths = [];
+        try {
+            paths = this._settings.get_strv('disk-paths');
+        } catch (e) {
+            paths = [];
+        }
+        const want = [...new Set(paths.map(p => (p || '').trim()).filter(Boolean))];
+
+        for (const d of this._disks.slice()) {
+            if (!want.includes(d.path))
+                this._removeDisk(d);
+        }
+        for (const p of want) {
+            if (!this._disks.some(d => d.path === p))
+                this._addDisk(p);
+        }
+    }
+
+    _diskName(path) {
+        const seg = path.split('/').filter(Boolean).pop();
+        return (seg || 'root').slice(0, 6);
+    }
+
+    _diskNames() {
+        try {
+            return this._settings.get_value('disk-names').deepUnpack();
+        } catch (e) {
+            return {};
+        }
+    }
+
+    _addDisk(path) {
+        const names = this._diskNames();
+        const custom = (names[path] || '').trim();
+        const name = custom || this._diskName(path);
+        const group = new St.BoxLayout({
+            style_class: 'panelstats-group',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const label = new St.Label({
+            style_class: 'panelstats-mlabel',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        label.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
+        const area = this._makeGraphArea(SparkArea);
+        area.setColor(parseColor(this._settings.get_string('disk-color')));
+        group.add_child(label);
+        group.add_child(area);
+        this._box.add_child(group);
+
+        const d = {path, name, group, label, area, hist: [], pending: false};
+        this._disks.push(d);
+        this._setDiskLabel(d, '--');
+    }
+
+    _removeDisk(d) {
+        d.alive = false;
+        this._box.remove_child(d.group);
+        d.group.destroy();
+        this._disks = this._disks.filter(x => x !== d);
+    }
+
+    _setDiskLabel(d, valueText) {
+        const color = this._settings.get_string('disk-color');
+        this._renderLabel(d.label, d.name, valueText, color, this._labelStyle('disk'));
+    }
+
+    _updateDisks() {
+        for (const d of this._disks) {
+            if (d.pending)
+                continue;
+            d.pending = true;
+            this._diskSampler.query(d.path, r => {
+                if (!d.alive && !this._disks.includes(d))
+                    return;
+                d.pending = false;
+                if (!r) {
+                    this._setDiskLabel(d, '--');
+                    return;
+                }
+                const len = Math.max(4, this._settings.get_uint('graph-length'));
+                d.hist.push(r.pct);
+                while (d.hist.length > len)
+                    d.hist.shift();
+                d.area.setHistory(d.hist.slice());
+                this._setDiskLabel(d, `${r.pct.toFixed(0)}%`);
+            });
+        }
     }
 
     // Localize the action menu labels based on the language setting.
@@ -313,40 +415,42 @@ class PanelStats extends PanelMenu.Button {
     }
 
     // Set "NAME value" label, name in the metric color, value in white.
+    // Render a metric/disk label using one of three styles.
+    _renderLabel(label, name, valueText, color, style) {
+        if (style === 'vertical') {
+            // Pure characters, stacked vertically, no number. Tighten font and
+            // line spacing so stacked letters fit within the panel height.
+            label.set_style('font-size:7px;');
+            try {
+                label.clutter_text.set_line_spacing(-3072); // Pango units (~-3px)
+            } catch (e) { /* ignore */ }
+            const chars = Array.from(name).join('\n');
+            label.clutter_text.set_markup(
+                `<span foreground="${color}" weight="bold">${esc(chars)}</span>`);
+        } else {
+            label.set_style('font-size:9px;');
+            try {
+                label.clutter_text.set_line_spacing(0);
+            } catch (e) { /* ignore */ }
+            if (style === 'stacked') {
+                label.clutter_text.set_markup(
+                    `<span foreground="${color}" weight="bold">${esc(name)}</span>\n` +
+                    `<span foreground="#ffffff">${esc(valueText)}</span>`);
+            } else {
+                label.clutter_text.set_markup(
+                    `<span foreground="${color}" weight="bold">${esc(name)}</span>` +
+                    ` <span foreground="#ffffff">${esc(valueText)}</span>`);
+            }
+        }
+    }
+
     _setValueLabel(id, valueText) {
         const g = this._groups[id];
         if (!g)
             return;
         const color = this._settings.get_string(g.def.colorKey);
-        const name = g.def.displayName;
-        const style = this._labelStyle(id);
-
-        let markup;
-        if (style === 'vertical') {
-            // Pure characters, stacked vertically, no number. Tighten font and
-            // line spacing so 3-4 stacked letters fit within the panel height.
-            g.label.set_style('font-size:7px;');
-            try {
-                g.label.clutter_text.set_line_spacing(-3072); // Pango units (~-3px)
-            } catch (e) { /* ignore */ }
-            const chars = Array.from(name).join('\n');
-            markup = `<span foreground="${color}" weight="bold">${esc(chars)}</span>`;
-        } else {
-            g.label.set_style('font-size:9px;');
-            try {
-                g.label.clutter_text.set_line_spacing(0);
-            } catch (e) { /* ignore */ }
-            if (style === 'stacked') {
-                // Name on top line, value on second line.
-                markup = `<span foreground="${color}" weight="bold">${esc(name)}</span>\n` +
-                         `<span foreground="#ffffff">${esc(valueText)}</span>`;
-            } else {
-                // Inline: name and value on one line.
-                markup = `<span foreground="${color}" weight="bold">${esc(name)}</span>` +
-                         ` <span foreground="#ffffff">${esc(valueText)}</span>`;
-            }
-        }
-        g.label.clutter_text.set_markup(markup);
+        this._renderLabel(g.label, g.def.displayName, valueText, color,
+            this._labelStyle(id));
     }
 
     _labelStyle(id) {
@@ -420,6 +524,9 @@ class PanelStats extends PanelMenu.Button {
             this._menuItems.net.label.text =
                 `NET (${this._net.iface || '?'}): ${down}/s ${up}/s`;
         }
+
+        // Disk free-space monitors
+        this._updateDisks();
     }
 
     destroy() {

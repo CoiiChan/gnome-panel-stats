@@ -64,6 +64,12 @@ const EN = {
     netUpColor: 'Network upload color',
 
     moveUp: 'Move up',
+    disks: 'Disks',
+    diskShort: 'Disk',
+    addDisk: 'Add disk path…',
+    diskColor: 'Disk color',
+    removeDisk: 'Remove',
+    browse: 'Browse…',
     moveDown: 'Move down',
 
     menuResources: 'Resources',
@@ -117,6 +123,12 @@ const ZH = {
     netUpColor: '上传速率颜色',
 
     moveUp: '上移',
+    disks: '磁盘监控',
+    diskShort: '磁盘',
+    addDisk: '添加磁盘路径…',
+    diskColor: '磁盘颜色',
+    removeDisk: '移除',
+    browse: '选择…',
     moveDown: '下移',
 
     menuResources: '资源监视器',

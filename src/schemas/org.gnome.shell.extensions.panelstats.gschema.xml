@@ -136,5 +136,30 @@
       <description>See label-style-cpu.</description>
     </key>
 
+    <key name="label-style-disk" type="s">
+      <default>'inline'</default>
+      <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
+      <summary>Disk label style</summary>
+      <description>See label-style-cpu.</description>
+    </key>
+
+    <key name="disk-names" type="a{ss}">
+      <default>{}</default>
+      <summary>Disk display names</summary>
+      <description>Optional custom display name per disk path.</description>
+    </key>
+
+    <key name="disk-paths" type="as">
+      <default>[]</default>
+      <summary>Disk paths</summary>
+      <description>Directories to monitor free space for (e.g. /mnt/nvme). Empty by default.</description>
+    </key>
+
+    <key name="disk-color" type="s">
+      <default>'#ff9f0a'</default>
+      <summary>Disk color</summary>
+      <description>Color of the disk free-space sparklines.</description>
+    </key>
+
   </schema>
 </schemalist>

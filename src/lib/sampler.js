@@ -255,3 +255,77 @@ export class GpuSampler {
         callback?.(null, null);
     }
 }
+
+// ---- Disk free space -----------------------------------------------------
+// DiskSampler queries filesystem::free / filesystem::size for a path.
+// The query is ASYNCHRONOUS with a hard timeout (cancel), so a dead Samba mount
+// or a hot-plugged/missing path can never block the shell. On any error /
+// missing path the callback receives null (treated as "unavailable").
+export class DiskSampler {
+    // query(path, callback) -> callback({pct, free, size} | null)
+    query(path, callback) {
+        let file;
+        try {
+            file = Gio.File.new_for_path(path);
+        } catch (e) {
+            callback(null);
+            return;
+        }
+
+        const cancellable = new Gio.Cancellable();
+        let done = false;
+        let timerId = 0;
+        timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+            timerId = 0;
+            try {
+                cancellable.cancel();
+            } catch (e) { /* ignore */ }
+            return GLib.SOURCE_REMOVE;
+        });
+
+        const finish = (result) => {
+            if (done)
+                return;
+            done = true;
+            if (timerId) {
+                GLib.source_remove(timerId);
+                timerId = 0;
+            }
+            callback(result);
+        };
+
+        try {
+            file.query_filesystem_info_async(
+                'filesystem::free,filesystem::size',
+                GLib.PRIORITY_DEFAULT, cancellable,
+                (src, res) => {
+                    try {
+                        const info = src.query_filesystem_info_finish(res);
+                        const free = info.get_attribute_uint64('filesystem::free');
+                        const size = info.get_attribute_uint64('filesystem::size');
+                        if (size > 0)
+                            finish({pct: (free / size) * 100, free, size});
+                        else
+                            finish(null);
+                    } catch (e) {
+                        finish(null);
+                    }
+                });
+        } catch (e) {
+            finish(null);
+        }
+    }
+}
+
+// bytesToHuman formats a byte count as e.g. "12G", "512M".
+export function bytesToHuman(n) {
+    if (!isFinite(n) || n <= 0)
+        return '0B';
+    const u = ['B', 'K', 'M', 'G', 'T', 'P'];
+    let i = 0;
+    while (n >= 1000 && i < u.length - 1) {
+        n /= 1000;
+        i++;
+    }
+    return `${n >= 100 ? Math.round(n) : n.toFixed(1)}${u[i]}`;
+}

@@ -8,6 +8,7 @@ import Adw from 'gi://Adw?version=1';
 import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 const SCHEMA_ID = 'org.gnome.shell.extensions.panelstats';
 
@@ -184,7 +185,7 @@ export default class PanelStatsPreferences {
         compPage.add(styleGroup);
         const styles = ['inline', 'vertical', 'stacked'];
         const styleLabels = [t.styleInline, t.styleVertical, t.styleStacked];
-        for (const [id, label] of [['cpu', 'CPU'], ['gpu', 'GPU'], ['vram', 'VRAM'], ['ram', 'RAM']]) {
+        for (const [id, label] of [['cpu', 'CPU'], ['gpu', 'GPU'], ['vram', 'VRAM'], ['ram', 'RAM'], ['disk', t.diskShort]]) {
             const row = new Adw.ComboRow({title: label});
             row.model = Gtk.StringList.new(styleLabels);
             const cur = settings.get_string(`label-style-${id}`);
@@ -202,6 +203,92 @@ export default class PanelStatsPreferences {
         colorGroup.add(this._colorRow(settings, 'gpu-color', t.gpuColor));
         colorGroup.add(this._colorRow(settings, 'vram-color', t.vramColor));
         colorGroup.add(this._colorRow(settings, 'ram-color', t.ramColor));
+        colorGroup.add(this._colorRow(settings, 'disk-color', t.diskColor));
+
+        // Disks (add/remove free-space monitors for paths)
+        const diskGroup = new Adw.PreferencesGroup({title: t.disks});
+        compPage.add(diskGroup);
+        const diskRows = [];
+        const rebuildDisks = () => {
+            for (const r of diskRows)
+                diskGroup.remove(r);
+            diskRows.length = 0;
+
+            const namesGet = () => {
+                try { return settings.get_value('disk-names').deepUnpack(); }
+                catch (e) { return {}; }
+            };
+            const namesSet = o => settings.set_value('disk-names',
+                new GLib.Variant('a{ss}', o));
+
+            const paths = settings.get_strv('disk-paths');
+            for (const p of paths) {
+                // Row: path as title, editable display name as the value.
+                const row = new Adw.EntryRow({title: p});
+                row.text = (namesGet()[p] || '');
+                row.set_tooltip_text(p);
+                row.connect('changed', () => {
+                    const o = namesGet();
+                    const v = (row.text || '').trim();
+                    if (v) o[p] = v; else delete o[p];
+                    namesSet(o);
+                });
+                const rm = new Gtk.Button({
+                    icon_name: 'list-remove-symbolic', valign: Gtk.Align.CENTER,
+                    has_frame: false, tooltip_text: t.removeDisk,
+                });
+                rm.connect('clicked', () => {
+                    settings.set_strv('disk-paths',
+                        settings.get_strv('disk-paths').filter(x => x !== p));
+                    const o = namesGet();
+                    if (p in o) { delete o[p]; namesSet(o); }
+                    rebuildDisks();
+                });
+                row.add_suffix(rm);
+                diskGroup.add(row);
+                diskRows.push(row);
+            }
+
+            const addRow = new Adw.EntryRow({title: t.addDisk});
+            const doAdd = p => {
+                p = (p || '').trim();
+                if (!p)
+                    return;
+                const cur = settings.get_strv('disk-paths');
+                if (!cur.includes(p)) {
+                    cur.push(p);
+                    settings.set_strv('disk-paths', cur);
+                }
+                rebuildDisks();
+            };
+            const addBtn = new Gtk.Button({
+                icon_name: 'list-add-symbolic', valign: Gtk.Align.CENTER,
+                has_frame: false, tooltip_text: t.addDisk,
+            });
+            addBtn.connect('clicked', () => doAdd(addRow.text));
+            addRow.connect('entry-activated', () => doAdd(addRow.text));
+            const browseBtn = new Gtk.Button({
+                icon_name: 'folder-open-symbolic', valign: Gtk.Align.CENTER,
+                has_frame: false, tooltip_text: t.browse,
+            });
+            browseBtn.connect('clicked', () => {
+                try {
+                    const dlg = new Gtk.FileDialog({title: t.addDisk});
+                    dlg.select_folder(window, null, (dl, res) => {
+                        try {
+                            const f = dl.select_folder_finish(res);
+                            if (f)
+                                doAdd(f.get_path());
+                        } catch (e) { /* cancelled */ }
+                    });
+                } catch (e) { /* ignore */ }
+            });
+            addRow.add_suffix(browseBtn);
+            addRow.add_suffix(addBtn);
+            diskGroup.add(addRow);
+            diskRows.push(addRow);
+        };
+        rebuildDisks();
 
         window.add(compPage);
     }

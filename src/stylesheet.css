@@ -1,0 +1,20 @@
+/* Panel Stats — top panel widget styling */
+
+.panelstats-box {
+    spacing: 9px;
+}
+
+.panelstats-group {
+    spacing: 3px;
+}
+
+/* small metric label: "CPU 45%" */
+.panelstats-mlabel {
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.panelstats-graph {
+    margin: 0px;
+    padding: 0px;
+}

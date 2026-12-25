@@ -1,0 +1,10 @@
+{
+  "uuid": "panelstats@coiichan",
+  "name": "Panel Stats",
+  "description": "Stats-like system monitor in the top panel: CPU and GPU line-chart sparklines, VRAM and RAM fill bars, and a network rate readout — small text + small widgets, inspired by exelban/stats.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "settings-schema": "org.gnome.shell.extensions.panelstats",
+  "gettext-domain": "panelstats",
+  "url": "https://github.com/CoiiChan/gnome-panel-stats",
+  "version": 1
+}

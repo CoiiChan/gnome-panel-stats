@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="panelstats">
+  <schema id="org.gnome.shell.extensions.panelstats"
+          path="/org/gnome/shell/extensions/panelstats/">
+
+    <key name="refresh-interval" type="u">
+      <default>2</default>
+      <range min="1" max="60"/>
+      <summary>Refresh interval</summary>
+      <description>How often (in seconds) to sample system usage.</description>
+    </key>
+
+    <key name="graph-length" type="u">
+      <default>20</default>
+      <range min="8" max="200"/>
+      <summary>Graph history length</summary>
+      <description>Number of samples kept for the sparkline graphs.</description>
+    </key>
+
+    <key name="graph-width" type="u">
+      <default>40</default>
+      <range min="16" max="200"/>
+      <summary>Graph width</summary>
+      <description>Width of each graph box in pixels.</description>
+    </key>
+
+    <key name="graph-height" type="u">
+      <default>25</default>
+      <range min="10" max="64"/>
+      <summary>Graph height</summary>
+      <description>Height of each graph box in pixels.</description>
+    </key>
+
+    <key name="show-cpu" type="b">
+      <default>true</default>
+      <summary>Show CPU</summary>
+      <description>Show the CPU sparkline group.</description>
+    </key>
+
+    <key name="show-gpu" type="b">
+      <default>true</default>
+      <summary>Show GPU</summary>
+      <description>Show the GPU utilization sparkline group.</description>
+    </key>
+
+    <key name="show-vram" type="b">
+      <default>true</default>
+      <summary>Show VRAM</summary>
+      <description>Show the GPU memory (VRAM) bar group.</description>
+    </key>
+
+    <key name="show-ram" type="b">
+      <default>true</default>
+      <summary>Show RAM</summary>
+      <description>Show the RAM bar group.</description>
+    </key>
+
+    <key name="show-net" type="b">
+      <default>true</default>
+      <summary>Show network</summary>
+      <description>Show the network download/upload rate group.</description>
+    </key>
+
+    <key name="cpu-color" type="s">
+      <default>'#3daee9'</default>
+      <summary>CPU color</summary>
+      <description>Color of the CPU sparkline.</description>
+    </key>
+
+    <key name="gpu-color" type="s">
+      <default>'#f4679d'</default>
+      <summary>GPU color</summary>
+      <description>Color of the GPU sparkline.</description>
+    </key>
+
+    <key name="ram-color" type="s">
+      <default>'#27c93f'</default>
+      <summary>RAM color</summary>
+      <description>Color of the RAM bar.</description>
+    </key>
+
+    <key name="vram-color" type="s">
+      <default>'#ffff00'</default>
+      <summary>VRAM color</summary>
+      <description>Color of the GPU memory (VRAM) bar.</description>
+    </key>
+
+    <key name="gpu-label" type="s">
+      <default>'GPU'</default>
+      <summary>GPU label</summary>
+      <description>Text shown for the GPU percentage (e.g. iGPU, dGPU, GPU).</description>
+    </key>
+
+    <key name="language" type="s">
+      <default>'system'</default>
+      <choices>
+        <choice value="system"/>
+        <choice value="zh"/>
+        <choice value="en"/>
+      </choices>
+      <summary>Language</summary>
+      <description>UI language: follow system, Chinese or English.</description>
+    </key>
+
+    <key name="order" type="s">
+      <default>'net,cpu,ram,gpu,vram'</default>
+      <summary>Display order</summary>
+      <description>Left-to-right order of the metric groups (comma-separated ids).</description>
+    </key>
+
+    <key name="label-style-cpu" type="s">
+      <default>'vertical'</default>
+      <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
+      <summary>CPU label style</summary>
+      <description>inline = name and value on one line; vertical = name stacked, no value; stacked = name on top, value below.</description>
+    </key>
+
+    <key name="label-style-gpu" type="s">
+      <default>'stacked'</default>
+      <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
+      <summary>GPU label style</summary>
+      <description>See label-style-cpu.</description>
+    </key>
+
+    <key name="label-style-vram" type="s">
+      <default>'stacked'</default>
+      <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
+      <summary>VRAM label style</summary>
+      <description>See label-style-cpu.</description>
+    </key>
+
+    <key name="label-style-ram" type="s">
+      <default>'vertical'</default>
+      <choices><choice value="inline"/><choice value="vertical"/><choice value="stacked"/></choices>
+      <summary>RAM label style</summary>
+      <description>See label-style-cpu.</description>
+    </key>
+
+  </schema>
+</schemalist>
